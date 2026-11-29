@@ -10,21 +10,21 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Cliente, EstadoCivil } from "@/types/client";
-import { AGENCIAS_DATA, formatCodigoAgencia } from "@/data/clients";
+import { Agencia, Cliente } from "@/types/client";
 
 interface ClientModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (cliente: Cliente) => void;
+  onSave: (cliente: Cliente, tipoConta: "corrente" | "poupanca") => void;
+  agencias?: Agencia[];
 }
 
-const ESTADO_CIVIL_OPTIONS: EstadoCivil[] = [
+const ESTADO_CIVIL_OPTIONS = [
   "Solteiro",
   "Casado",
   "Viúvo",
   "Divorciado",
-];
+] as const;
 
 interface FormState {
   cpfCnpj: string;
@@ -36,8 +36,9 @@ interface FormState {
   endereco: string;
   rendaAnual: string;
   patrimonio: string;
-  estadoCivil: EstadoCivil;
-  codigoAgencia: number;
+  estadoCivil: string;
+  codigoAgencia: string;
+  tipoConta: "corrente" | "poupanca";
 }
 
 const EMPTY_FORM: FormState = {
@@ -51,7 +52,8 @@ const EMPTY_FORM: FormState = {
   rendaAnual: "",
   patrimonio: "",
   estadoCivil: "Solteiro",
-  codigoAgencia: AGENCIAS_DATA[0].codigo,
+  codigoAgencia: "",
+  tipoConta: "corrente",
 };
 
 const selectClass =
@@ -59,15 +61,31 @@ const selectClass =
 
 const labelClass = "text-xs font-semibold text-slate-700";
 
-export function ClientModal({ open, onOpenChange, onSave }: ClientModalProps) {
+export function ClientModal({
+  open,
+  onOpenChange,
+  onSave,
+  agencias = [],
+}: ClientModalProps) {
   const [formData, setFormData] = useState<FormState>(EMPTY_FORM);
 
   useEffect(() => {
-    if (open) setFormData(EMPTY_FORM);
-  }, [open]);
+    if (open) {
+      setFormData({
+        ...EMPTY_FORM,
+        codigoAgencia: agencias[0]?.codigo ?? "",
+      });
+    }
+  }, [open, agencias]);
 
   const set = <K extends keyof FormState>(field: K, value: FormState[K]) =>
     setFormData((prev) => ({ ...prev, [field]: value }));
+
+  const formatDateBR = (isoDate: string): string => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+    if (!match) return isoDate || "—";
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,13 +93,16 @@ export function ClientModal({ open, onOpenChange, onSave }: ClientModalProps) {
       return;
     }
 
+    const generatedId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `mem-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+
     const cliente: Cliente = {
-      id: Math.random().toString(36).substring(2, 9),
+      id: generatedId,
       cpfCnpj: formData.cpfCnpj.trim(),
       rg: formData.rg.trim() || undefined,
-      dataNascimento: formData.dataNascimento
-        ? new Date(`${formData.dataNascimento}T00:00:00`)
-        : new Date(),
+      dataNascimento: formatDateBR(formData.dataNascimento),
       nome: formData.nome.trim(),
       nomeSocial: formData.nomeSocial.trim() || undefined,
       email: formData.email.trim(),
@@ -89,10 +110,10 @@ export function ClientModal({ open, onOpenChange, onSave }: ClientModalProps) {
       rendaAnual: Number(formData.rendaAnual) || 0,
       patrimonio: Number(formData.patrimonio) || 0,
       estadoCivil: formData.estadoCivil,
-      codigoAgencia: Number(formData.codigoAgencia),
+      codigoAgencia: formData.codigoAgencia,
     };
 
-    onSave(cliente);
+    onSave(cliente, formData.tipoConta);
     onOpenChange(false);
   };
 
@@ -165,7 +186,7 @@ export function ClientModal({ open, onOpenChange, onSave }: ClientModalProps) {
             <select
               className={selectClass}
               value={formData.estadoCivil}
-              onChange={(e) => set("estadoCivil", e.target.value as EstadoCivil)}
+              onChange={(e) => set("estadoCivil", e.target.value)}
             >
               {ESTADO_CIVIL_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
@@ -196,15 +217,29 @@ export function ClientModal({ open, onOpenChange, onSave }: ClientModalProps) {
             <select
               className={selectClass}
               value={formData.codigoAgencia}
-              onChange={(e) => set("codigoAgencia", Number(e.target.value))}
+              onChange={(e) => set("codigoAgencia", e.target.value)}
             >
-              {AGENCIAS_DATA.map((ag) => (
+              {agencias.map((ag) => (
                 <option key={ag.id} value={ag.codigo}>
-                  Ag. {formatCodigoAgencia(ag.codigo)} — {ag.nome}
+                  Ag. {ag.codigo} — {ag.nome}
                 </option>
               ))}
             </select>
           </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className={labelClass}>Tipo de Conta *</label>
+          <select
+            className={selectClass}
+            value={formData.tipoConta}
+            onChange={(e) =>
+              set("tipoConta", e.target.value as "corrente" | "poupanca")
+            }
+          >
+            <option value="corrente">Conta Corrente</option>
+            <option value="poupanca">Conta Poupança</option>
+          </select>
         </div>
 
         <div className="space-y-1">

@@ -8,31 +8,66 @@ import { ClientDetailsModal } from "@/components/client-details-modal";
 import { ClientPdfDossier } from "@/components/client-pdf-dossier";
 import { DataTable } from "@/components/clients-data-table/data-table";
 import { getClientColumns } from "@/components/clients-data-table/columns";
-import { AGENCIAS_DATA, CLIENTES_DATA, CONTAS_DATA } from "@/data/clients";
-import { Cliente } from "@/types/client";
-
-const STORAGE_KEY = "verdebank_clientes";
+import { Agencia, Cliente, ClienteComRelacoes, Conta } from "@/types/client";
+import { getClientesCompletos, getAgencias, getContas } from "@/lib/api";
+import { useInMemoryClients } from "@/components/in-memory-clients-provider";
 
 export default function Home() {
-  const [clientes, setClientes] = useState<Cliente[]>(CLIENTES_DATA);
+  const { clientesEmMemoria, contasEmMemoria, adicionarClienteEmMemoria } =
+    useInMemoryClients();
+
+  const [clientesApi, setClientesApi] = useState<ClienteComRelacoes[]>([]);
+  const [agencias, setAgencias] = useState<Agencia[]>([]);
+  const [contasApi, setContasApi] = useState<Conta[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
-  const [viewCliente, setViewCliente] = useState<Cliente | null>(null);
-  const [clienteForPdf, setClienteForPdf] = useState<Cliente | null>(null);
+  const [viewCliente, setViewCliente] = useState<ClienteComRelacoes | null>(
+    null,
+  );
+  const [clienteForPdf, setClienteForPdf] = useState<ClienteComRelacoes | null>(
+    null,
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Cliente[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setClientes(parsed);
-        }
-      }
+      localStorage.removeItem("verdebank_clientes");
+      localStorage.removeItem("verdebank_clientes_memoria");
+      localStorage.removeItem("verdebank_contas_memoria");
     } catch {
       // Ignore storage errors
     }
+
+    async function carregar() {
+      const [clientesRes, agenciasRes, contasRes] = await Promise.all([
+        getClientesCompletos(),
+        getAgencias(),
+        getContas(),
+      ]);
+
+      if (clientesRes.error) {
+        setErro(clientesRes.error);
+        return;
+      }
+
+      setErro(null);
+      setClientesApi(clientesRes.data ?? []);
+      setAgencias(agenciasRes.data ?? []);
+      setContasApi(contasRes.data ?? []);
+    }
+
+    carregar();
   }, []);
+
+  const clientes = useMemo(
+    () => [...clientesEmMemoria, ...clientesApi],
+    [clientesEmMemoria, clientesApi],
+  );
+
+  const contas = useMemo(
+    () => [...contasEmMemoria, ...contasApi],
+    [contasEmMemoria, contasApi],
+  );
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -41,20 +76,39 @@ export default function Home() {
     }, 3500);
   };
 
-  const handleSaveClient = (cliente: Cliente) => {
-    setClientes((prev) => {
-      const updated = [cliente, ...prev];
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // Ignore storage errors
-      }
-      return updated;
-    });
-    showToast(`Cliente ${cliente.nome} cadastrado com sucesso!`);
+  const handleSaveClient = (
+    novoCliente: Cliente,
+    tipoConta: "corrente" | "poupanca",
+  ) => {
+    const agenciaEncontrada =
+      agencias.find((a) => a.codigo === novoCliente.codigoAgencia) ?? null;
+
+    const novaConta: Conta = {
+      id: `conta-${Date.now()}`,
+      cpfCnpjCliente: novoCliente.cpfCnpj,
+      tipo: tipoConta,
+      saldo: 0,
+      limiteCredito: 0,
+      creditoDisponivel: 0,
+    };
+
+    const contasDoCliente = contas.filter(
+      (c) =>
+        c.cpfCnpjCliente.replace(/\D/g, "") ===
+        novoCliente.cpfCnpj.replace(/\D/g, ""),
+    );
+
+    const clienteComRelacoes: ClienteComRelacoes = {
+      ...novoCliente,
+      agencia: agenciaEncontrada,
+      conta: [novaConta, ...contasDoCliente],
+    };
+
+    adicionarClienteEmMemoria(clienteComRelacoes, novaConta);
+    showToast(`Cliente ${novoCliente.nome} cadastrado com sucesso!`);
   };
 
-  const handleGeneratePdf = (cliente: Cliente) => {
+  const handleGeneratePdf = (cliente: ClienteComRelacoes) => {
     setClienteForPdf(cliente);
     setTimeout(() => {
       window.print();
@@ -63,44 +117,12 @@ export default function Home() {
 
   const columns = useMemo(() => {
     return getClientColumns({
-      agencias: AGENCIAS_DATA,
-      contas: CONTAS_DATA,
+      agencias,
+      contas,
       onViewSummary: (cliente) => setViewCliente(cliente),
       onGeneratePdf: handleGeneratePdf,
     });
-  }, []);
-
-  const viewAgencia = useMemo(
-    () =>
-      viewCliente
-        ? AGENCIAS_DATA.find((a) => a.codigo === viewCliente.codigoAgencia)
-        : undefined,
-    [viewCliente],
-  );
-
-  const viewContas = useMemo(
-    () =>
-      viewCliente
-        ? CONTAS_DATA.filter((c) => c.cpfCnpjCliente === viewCliente.cpfCnpj)
-        : [],
-    [viewCliente],
-  );
-
-  const pdfAgencia = useMemo(
-    () =>
-      clienteForPdf
-        ? AGENCIAS_DATA.find((a) => a.codigo === clienteForPdf.codigoAgencia)
-        : undefined,
-    [clienteForPdf],
-  );
-
-  const pdfContas = useMemo(
-    () =>
-      clienteForPdf
-        ? CONTAS_DATA.filter((c) => c.cpfCnpjCliente === clienteForPdf.cpfCnpj)
-        : [],
-    [clienteForPdf],
-  );
+  }, [agencias, contas]);
 
   return (
     <div className="min-h-screen bg-[#f3f5f8] text-slate-900 flex flex-col font-sans">
@@ -116,16 +138,22 @@ export default function Home() {
           </span>
         </div>
 
+        {erro && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {erro}
+          </div>
+        )}
+
         <KPICards
           totalClientes={clientes.length}
-          totalAgencias={AGENCIAS_DATA.length}
-          totalContas={CONTAS_DATA.length}
+          totalAgencias={agencias.length}
+          totalContas={contas.length}
         />
 
         <DataTable
           columns={columns}
           data={clientes}
-          agencias={AGENCIAS_DATA}
+          agencias={agencias}
           onOpenNewClientModal={() => setIsClientModalOpen(true)}
         />
       </main>
@@ -134,20 +162,21 @@ export default function Home() {
         open={isClientModalOpen}
         onOpenChange={setIsClientModalOpen}
         onSave={handleSaveClient}
+        agencias={agencias}
       />
 
       <ClientDetailsModal
         open={!!viewCliente}
         onOpenChange={(open) => !open && setViewCliente(null)}
         cliente={viewCliente}
-        agencia={viewAgencia}
-        contas={viewContas}
+        agencia={viewCliente?.agencia ?? null}
+        contas={viewCliente?.conta ?? []}
       />
 
       <ClientPdfDossier
         cliente={clienteForPdf}
-        agencia={pdfAgencia}
-        contas={pdfContas}
+        agencia={clienteForPdf?.agencia ?? null}
+        contas={clienteForPdf?.conta ?? []}
       />
 
       {toastMessage && (

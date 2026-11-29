@@ -1,18 +1,9 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import {
-  AGENCIAS_DATA,
-  CLIENTES_DATA,
-  CONTAS_DATA,
-  formatCodigoAgencia,
-  formatCurrency,
-  formatDate,
-  getInitials,
-} from "@/data/clients";
-import { Cliente } from "@/types/client";
+import { ClienteComRelacoes } from "@/types/client";
 import { VerdeBankHeader } from "@/components/verdebank-header";
 import { ClientPdfDossier } from "@/components/client-pdf-dossier";
 import {
@@ -23,31 +14,48 @@ import {
   Landmark,
   ShieldCheck,
 } from "lucide-react";
-
-const STORAGE_KEY = "verdebank_clientes";
+import { formatBalanceBR, getClientesCompletos } from "@/lib/api";
+import { useInMemoryClients } from "@/components/in-memory-clients-provider";
 
 export default function ClientProfilePage() {
   const params = useParams();
   const clientId = params?.id as string;
+  const { clientesEmMemoria } = useInMemoryClients();
 
-  const [clientes, setClientes] = useState<Cliente[]>(CLIENTES_DATA);
+  const [clientesApi, setClientesApi] = useState<ClienteComRelacoes[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Cliente[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setClientes(parsed);
+    async function carregar() {
+      try {
+        const { data, error } = await getClientesCompletos();
+        if (error) {
+          if (clientesEmMemoria.length === 0) setErro(error);
+          return;
         }
+        setClientesApi(data ?? []);
+      } catch (err) {
+        if (clientesEmMemoria.length === 0) {
+          setErro(
+            err instanceof Error ? err.message : "Erro ao carregar cliente.",
+          );
+        }
+      } finally {
+        setCarregando(false);
       }
-    } catch {
-      // Ignore storage errors
     }
-  }, []);
+    carregar();
+  }, [clientesEmMemoria.length]);
+
+  const clientes = useMemo(
+    () => [...clientesEmMemoria, ...clientesApi],
+    [clientesEmMemoria, clientesApi],
+  );
 
   const cliente = useMemo(() => {
+    if (clientes.length === 0) return null;
     return (
       clientes.find((c) => c.id === clientId) ||
       clientes.find((c) =>
@@ -57,25 +65,25 @@ export default function ClientProfilePage() {
     );
   }, [clientes, clientId]);
 
-  const agencia = useMemo(
-    () => AGENCIAS_DATA.find((a) => a.codigo === cliente.codigoAgencia),
-    [cliente.codigoAgencia],
-  );
-
-  const contas = useMemo(
-    () => CONTAS_DATA.filter((c) => c.cpfCnpjCliente === cliente.cpfCnpj),
-    [cliente.cpfCnpj],
-  );
-
   const saldoTotal = useMemo(
-    () => contas.reduce((sum, c) => sum + c.saldo, 0),
-    [contas],
+    () => (cliente ? cliente.conta.reduce((sum, c) => sum + c.saldo, 0) : 0),
+    [cliente],
   );
 
   const creditoDisponivelTotal = useMemo(
-    () => contas.reduce((sum, c) => sum + c.creditoDisponivel, 0),
-    [contas],
+    () =>
+      cliente
+        ? cliente.conta.reduce((sum, c) => sum + c.creditoDisponivel, 0)
+        : 0,
+    [cliente],
   );
+
+  function getInitials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "CL";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -86,6 +94,39 @@ export default function ClientProfilePage() {
     showToast("Gerando dossiê cadastral em PDF...");
     window.print();
   };
+
+  if (carregando) {
+    return (
+      <div className="min-h-screen bg-[#f3f5f8] text-slate-900 flex flex-col font-sans">
+        <VerdeBankHeader />
+        <main className="flex-1 w-full max-w-380 mx-auto px-4 sm:px-6 py-10">
+          <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+            Carregando dados do cliente...
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (erro || !cliente) {
+    return (
+      <div className="min-h-screen bg-[#f3f5f8] text-slate-900 flex flex-col font-sans">
+        <VerdeBankHeader />
+        <main className="flex-1 w-full max-w-380 mx-auto px-4 sm:px-6 py-10 space-y-4">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          >
+            <ArrowLeft className="w-4 h-4 text-slate-400" />
+            <span>Voltar para o Início</span>
+          </Link>
+          <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-red-600">
+            {erro || "Cliente não encontrado."}
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f3f5f8] text-slate-900 flex flex-col font-sans">
@@ -112,7 +153,7 @@ export default function ClientProfilePage() {
             className="flex items-center gap-2 px-4 py-2 bg-[#0b1728] hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition cursor-pointer self-start sm:self-auto"
           >
             <FileDown className="w-4 h-4 text-emerald-400" />
-            <span>Emitir Dossiê PDF</span>
+            <span>Emitir PDF</span>
           </button>
         </div>
 
@@ -154,7 +195,7 @@ export default function ClientProfilePage() {
                       Data de Nascimento
                     </span>
                     <span className="font-medium text-slate-800 text-xs">
-                      {formatDate(cliente.dataNascimento)}
+                      {cliente.dataNascimento}
                     </span>
                   </div>
 
@@ -212,7 +253,7 @@ export default function ClientProfilePage() {
                       Renda Anual
                     </span>
                     <p className="text-sm font-bold text-slate-900 mt-1">
-                      {formatCurrency(cliente.rendaAnual)}
+                      {formatBalanceBR(cliente.rendaAnual, true)}
                     </p>
                   </div>
 
@@ -221,7 +262,7 @@ export default function ClientProfilePage() {
                       Patrimônio
                     </span>
                     <p className="text-sm font-bold text-sky-950 mt-1">
-                      {formatCurrency(cliente.patrimonio)}
+                      {formatBalanceBR(cliente.patrimonio, true)}
                     </p>
                   </div>
                 </div>
@@ -237,12 +278,14 @@ export default function ClientProfilePage() {
                   <Landmark className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <div className="min-w-0">
                     <span className="text-xs font-semibold block">
-                      Ag. {formatCodigoAgencia(cliente.codigoAgencia)}
-                      {agencia ? ` - ${agencia.nome}` : ""}
+                      Ag. {cliente.codigoAgencia}
+                      {cliente.agencia?.codigo
+                        ? ` - ${cliente.agencia.nome}`
+                        : ""}
                     </span>
-                    {agencia && (
+                    {cliente.agencia && (
                       <span className="text-[11px] text-slate-300 block mt-0.5">
-                        {agencia.endereco}
+                        {cliente.agencia.endereco}
                       </span>
                     )}
                   </div>
@@ -260,7 +303,7 @@ export default function ClientProfilePage() {
                     SALDO TOTAL EM CONTAS
                   </p>
                   <p className="text-2xl font-bold text-slate-900 tracking-tight">
-                    {formatCurrency(saldoTotal)}
+                    {formatBalanceBR(saldoTotal, true)}
                   </p>
                 </div>
                 <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600">
@@ -274,7 +317,7 @@ export default function ClientProfilePage() {
                     CRÉDITO DISPONÍVEL TOTAL
                   </p>
                   <p className="text-2xl font-bold text-slate-900 tracking-tight">
-                    {formatCurrency(creditoDisponivelTotal)}
+                    {formatBalanceBR(creditoDisponivelTotal, true)}
                   </p>
                 </div>
                 <div className="p-2.5 rounded-lg bg-sky-50 text-sky-600">
@@ -288,17 +331,17 @@ export default function ClientProfilePage() {
                 Contas Vinculadas
               </h3>
               <span className="px-2 py-0.5 rounded-md bg-[#0b1728] text-white text-[11px] font-semibold">
-                {contas.length}
+                {cliente.conta.length}
               </span>
             </div>
 
             <div className="space-y-4">
-              {contas.length === 0 ? (
+              {cliente.conta.length === 0 ? (
                 <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 text-xs">
                   Nenhuma conta vinculada a este cliente.
                 </div>
               ) : (
-                contas.map((conta) => (
+                cliente.conta.map((conta) => (
                   <div
                     key={conta.id}
                     className="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden transition hover:shadow-sm"
@@ -323,10 +366,6 @@ export default function ClientProfilePage() {
                           {conta.tipo === "corrente" ? "corrente" : "poupanca"}
                         </span>
                       </div>
-
-                      <span className="text-xs font-mono text-slate-400">
-                        {conta.id}
-                      </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 p-4 gap-4 text-xs">
@@ -335,7 +374,7 @@ export default function ClientProfilePage() {
                           SALDO
                         </span>
                         <p className="text-xl font-bold text-emerald-600 tracking-tight">
-                          {formatCurrency(conta.saldo)}
+                          {formatBalanceBR(conta.saldo, true)}
                         </p>
                       </div>
 
@@ -344,7 +383,7 @@ export default function ClientProfilePage() {
                           LIMITE DE CRÉDITO
                         </span>
                         <p className="text-lg font-bold text-slate-900 tracking-tight">
-                          {formatCurrency(conta.limiteCredito)}
+                          {formatBalanceBR(conta.limiteCredito, true)}
                         </p>
                       </div>
 
@@ -353,7 +392,7 @@ export default function ClientProfilePage() {
                           CRÉDITO DISPONÍVEL
                         </span>
                         <p className="text-lg font-bold text-slate-900 tracking-tight">
-                          {formatCurrency(conta.creditoDisponivel)}
+                          {formatBalanceBR(conta.creditoDisponivel, true)}
                         </p>
                       </div>
                     </div>
@@ -367,8 +406,8 @@ export default function ClientProfilePage() {
 
       <ClientPdfDossier
         cliente={cliente}
-        agencia={agencia}
-        contas={contas}
+        agencia={cliente.agencia}
+        contas={cliente.conta}
       />
 
       {toastMessage && (

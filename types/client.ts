@@ -1,26 +1,22 @@
-export type EstadoCivil = "Solteiro" | "Casado" | "Viúvo" | "Divorciado";
-
-export type TipoConta = "corrente" | "poupanca";
-
 export interface Cliente {
   id: string;
   cpfCnpj: string;
   rg?: string;
-  dataNascimento: Date;
+  dataNascimento: string;
   nome: string;
   nomeSocial?: string;
   email: string;
   endereco: string;
   rendaAnual: number;
   patrimonio: number;
-  estadoCivil: EstadoCivil;
-  codigoAgencia: number;
+  estadoCivil: string;
+  codigoAgencia: string;
 }
 
 export interface Conta {
   id: string;
   cpfCnpjCliente: string;
-  tipo: TipoConta;
+  tipo: string;
   saldo: number;
   limiteCredito: number;
   creditoDisponivel: number;
@@ -28,7 +24,12 @@ export interface Conta {
 
 export interface Agencia {
   id: string;
-  codigo: number;
+  codigo: string;
   nome: string;
   endereco: string;
+}
+
+export interface ClienteComRelacoes extends Cliente {
+  agencia: Agencia | null;
+  conta: Conta[];
 }

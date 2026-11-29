@@ -1,16 +1,10 @@
 "use client";
 
-import React from "react";
 import { Agencia, Cliente, Conta } from "@/types/client";
-import {
-  formatCodigoAgencia,
-  formatCurrency,
-  formatDate,
-} from "@/data/clients";
 
 interface ClientPdfDossierProps {
   cliente: Cliente | null;
-  agencia?: Agencia;
+  agencia?: Agencia | null;
   contas: Conta[];
 }
 
@@ -108,7 +102,7 @@ export function ClientPdfDossier({
               Data de Nascimento
             </span>
             <span className="font-medium text-slate-900">
-              {formatDate(cliente.dataNascimento)}
+              {cliente.dataNascimento}
             </span>
           </div>
           <div>
@@ -139,7 +133,7 @@ export function ClientPdfDossier({
               Agência
             </span>
             <span className="font-semibold text-slate-900">
-              Ag. {formatCodigoAgencia(cliente.codigoAgencia)}
+              Ag. {cliente.codigoAgencia}
               {agencia ? ` - ${agencia.nome}` : ""}
             </span>
             {agencia && (
@@ -170,7 +164,7 @@ export function ClientPdfDossier({
               Renda Anual
             </span>
             <span className="font-bold text-slate-900 text-sm">
-              {formatCurrency(cliente.rendaAnual)}
+              {cliente.rendaAnual}
             </span>
           </div>
           <div>
@@ -178,7 +172,7 @@ export function ClientPdfDossier({
               Patrimônio
             </span>
             <span className="font-bold text-slate-900 text-sm">
-              {formatCurrency(cliente.patrimonio)}
+              {cliente.patrimonio}
             </span>
           </div>
           <div>
@@ -186,7 +180,7 @@ export function ClientPdfDossier({
               Saldo Total em Contas
             </span>
             <span className="font-bold text-emerald-700 text-sm">
-              {formatCurrency(saldoTotal)}
+              {saldoTotal}
             </span>
           </div>
           <div>
@@ -194,7 +188,7 @@ export function ClientPdfDossier({
               Limite de Crédito Total
             </span>
             <span className="font-bold text-slate-900 text-sm">
-              {formatCurrency(limiteTotal)}
+              {limiteTotal}
             </span>
           </div>
         </div>
@@ -227,13 +221,13 @@ export function ClientPdfDossier({
                       {conta.tipo === "corrente" ? "Corrente" : "Poupança"}
                     </td>
                     <td className="py-2 px-3 text-right font-mono font-semibold text-emerald-700">
-                      {formatCurrency(conta.saldo)}
+                      {conta.saldo}
                     </td>
                     <td className="py-2 px-3 text-right font-mono text-slate-800">
-                      {formatCurrency(conta.limiteCredito)}
+                      {conta.limiteCredito}
                     </td>
                     <td className="py-2 px-3 text-right font-mono text-slate-800">
-                      {formatCurrency(conta.creditoDisponivel)}
+                      {conta.creditoDisponivel}
                     </td>
                   </tr>
                 ))

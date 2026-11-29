@@ -21,7 +21,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Agencia } from "@/types/client";
-import { formatCodigoAgencia } from "@/data/clients";
 import {
   Search,
   Plus,
@@ -199,7 +198,7 @@ export function DataTable<TData, TValue>({
                 <option value="all">Todas as Agências</option>
                 {agencias.map((ag) => (
                   <option key={ag.id} value={String(ag.codigo)}>
-                    Ag. {formatCodigoAgencia(ag.codigo)} - {ag.nome}
+                    Ag. {ag.codigo} - {ag.nome}
                   </option>
                 ))}
               </select>

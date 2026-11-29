@@ -10,20 +10,22 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Agencia, Cliente, Conta } from "@/types/client";
-import {
-  formatCodigoAgencia,
-  formatCurrency,
-  formatDate,
-  getInitials,
-} from "@/data/clients";
+import { formatBalanceBR } from "@/lib/api";
 import { Mail, MapPin, Landmark, Calendar } from "lucide-react";
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "CL";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 interface ClientDetailsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   cliente: Cliente | null;
-  agencia?: Agencia;
-  contas: Conta[];
+  agencia?: Agencia | null;
+  contas?: Conta[];
 }
 
 export function ClientDetailsModal({
@@ -31,7 +33,7 @@ export function ClientDetailsModal({
   onOpenChange,
   cliente,
   agencia,
-  contas,
+  contas = [],
 }: ClientDetailsModalProps) {
   if (!cliente) return null;
 
@@ -79,7 +81,7 @@ export function ClientDetailsModal({
               Renda Anual
             </p>
             <p className="font-semibold text-slate-900 mt-0.5 text-xs">
-              {formatCurrency(cliente.rendaAnual)}
+              {formatBalanceBR(cliente.rendaAnual, true)}
             </p>
           </div>
           <div>
@@ -87,7 +89,7 @@ export function ClientDetailsModal({
               Patrimônio
             </p>
             <p className="font-semibold text-slate-900 mt-0.5 text-xs">
-              {formatCurrency(cliente.patrimonio)}
+              {formatBalanceBR(cliente.patrimonio, true)}
             </p>
           </div>
         </div>
@@ -99,7 +101,7 @@ export function ClientDetailsModal({
               Data de Nascimento:
             </span>
             <span className="text-xs font-medium">
-              {formatDate(cliente.dataNascimento)}
+              {cliente.dataNascimento}
             </span>
           </div>
           <div className="flex items-center gap-2 text-slate-700">
@@ -122,7 +124,7 @@ export function ClientDetailsModal({
               Agência:
             </span>
             <span className="text-xs font-medium">
-              Ag. {formatCodigoAgencia(cliente.codigoAgencia)}
+              Ag. {cliente.codigoAgencia}
               {agencia ? ` - ${agencia.nome}` : ""}
             </span>
           </div>
@@ -143,7 +145,7 @@ export function ClientDetailsModal({
                   className="text-xs"
                 >
                   {conta.tipo === "corrente" ? "Corrente" : "Poupança"} •{" "}
-                  {formatCurrency(conta.saldo)}
+                  {formatBalanceBR(conta.saldo, true)}
                 </Badge>
               ))}
             </div>

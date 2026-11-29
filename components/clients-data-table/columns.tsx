@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { Column, ColumnDef } from "@tanstack/react-table";
-import { Agencia, Cliente, Conta } from "@/types/client";
-import { formatCodigoAgencia, getInitials } from "@/data/clients";
+import { Agencia, Cliente, ClienteComRelacoes, Conta } from "@/types/client";
 import { Badge } from "@/components/ui/badge";
 import {
   ArrowUpDown,
@@ -17,9 +16,9 @@ import {
 } from "lucide-react";
 
 interface ActionCellProps {
-  cliente: Cliente;
-  onViewSummary: (cliente: Cliente) => void;
-  onGeneratePdf: (cliente: Cliente) => void;
+  cliente: ClienteComRelacoes;
+  onViewSummary: (cliente: ClienteComRelacoes) => void;
+  onGeneratePdf: (cliente: ClienteComRelacoes) => void;
 }
 
 function ActionCell({
@@ -28,24 +27,57 @@ function ActionCell({
   onGeneratePdf,
 }: ActionCellProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{
+    top?: number;
+    bottom?: number;
+    right: number;
+  } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeOnScroll = () => setIsOpen(false);
+    window.addEventListener("scroll", closeOnScroll, true);
+    return () => window.removeEventListener("scroll", closeOnScroll, true);
+  }, [isOpen]);
+
+  const handleToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isOpen) {
+      setIsOpen(false);
+      return;
+    }
+
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (rect) {
+      const estimatedMenuHeight = 136;
+      const openUpwards =
+        rect.bottom + estimatedMenuHeight > window.innerHeight - 16;
+
+      setMenuPos({
+        top: openUpwards ? undefined : rect.bottom + 4,
+        bottom: openUpwards ? window.innerHeight - rect.top + 4 : undefined,
+        right: window.innerWidth - rect.right,
+      });
+    }
+    setIsOpen(true);
+  };
 
   return (
-    <div className="relative inline-flex items-center justify-end text-slate-400">
+    <div className="flex items-center justify-center text-slate-400">
       <button
+        ref={buttonRef}
         title="Mais Opções"
-        onClick={(e) => {
-          e.stopPropagation();
-          setIsOpen((prev) => !prev);
-        }}
+        onClick={handleToggle}
         className="p-1.5 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition cursor-pointer"
       >
         <MoreVertical className="w-4 h-4" />
       </button>
 
-      {isOpen && (
+      {isOpen && menuPos && (
         <>
           <div
-            className="fixed inset-0 z-20 cursor-default"
+            className="fixed inset-0 z-40 cursor-default"
             onClick={(e) => {
               e.stopPropagation();
               setIsOpen(false);
@@ -53,7 +85,12 @@ function ActionCell({
           />
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute right-0 top-full mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-lg z-30 py-1.5 text-left animate-in fade-in-50 zoom-in-95 divide-y divide-slate-100"
+            style={{
+              top: menuPos.top,
+              bottom: menuPos.bottom,
+              right: menuPos.right,
+            }}
+            className="fixed w-44 bg-white border border-slate-200 rounded-xl shadow-lg z-50 py-1.5 text-left animate-in fade-in-50 zoom-in-95 divide-y divide-slate-100"
           >
             <div className="py-1">
               <Link
@@ -94,12 +131,12 @@ function ActionCell({
   );
 }
 
-function SortableColumnHeader({
+function SortableColumnHeader<TData>({
   label,
   column,
 }: {
   label: string;
-  column: Column<Cliente>;
+  column: Column<TData, unknown>;
 }) {
   const sorted = column.getIsSorted();
 
@@ -139,9 +176,15 @@ export function getClientColumns({
 }: {
   agencias: Agencia[];
   contas: Conta[];
-  onViewSummary: (cliente: Cliente) => void;
-  onGeneratePdf: (cliente: Cliente) => void;
-}): ColumnDef<Cliente>[] {
+  onViewSummary: (cliente: ClienteComRelacoes) => void;
+  onGeneratePdf: (cliente: ClienteComRelacoes) => void;
+}): ColumnDef<ClienteComRelacoes>[] {
+  function getInitials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "CL";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
   return [
     {
       accessorKey: "nome",
@@ -215,11 +258,13 @@ export function getClientColumns({
       ),
       cell: ({ row }) => {
         const cliente = row.original;
-        const agencia = agencias.find((a) => a.codigo === cliente.codigoAgencia);
+        const agencia = agencias.find(
+          (a) => a.codigo === cliente.codigoAgencia,
+        );
         return (
           <div className="flex flex-col">
             <span className="font-medium text-slate-900 text-xs">
-              Ag. {formatCodigoAgencia(cliente.codigoAgencia)}
+              Ag. {cliente.codigoAgencia}
             </span>
             {agencia && (
               <span className="text-[11px] text-slate-400">{agencia.nome}</span>
@@ -261,7 +306,7 @@ export function getClientColumns({
     {
       id: "actions",
       header: () => (
-        <div className="text-right font-semibold text-[11px] text-slate-500 uppercase tracking-wider">
+        <div className="flex items-center justify-center font-semibold text-[11px] text-slate-500 uppercase tracking-wider">
           AÇÕES
         </div>
       ),
