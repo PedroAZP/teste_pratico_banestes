@@ -61,6 +61,33 @@ const selectClass =
 
 const labelClass = "text-xs font-semibold text-slate-700";
 
+function formatCpfCnpjInput(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 14);
+
+  if (digits.length <= 11) {
+    return digits
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  }
+
+  return digits
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2")
+    .replace(/(\d{4})(\d)/, "$1-$2");
+}
+
+function formatRgInput(value: string): string {
+  const clean = value.replace(/[^0-9xX]/g, "").toUpperCase().slice(0, 9);
+  if (clean.length <= 2) return clean;
+  if (clean.length <= 5) return `${clean.slice(0, 2)}.${clean.slice(2)}`;
+  if (clean.length <= 8) {
+    return `${clean.slice(0, 2)}.${clean.slice(2, 5)}.${clean.slice(5)}`;
+  }
+  return `${clean.slice(0, 2)}.${clean.slice(2, 5)}.${clean.slice(5, 8)}-${clean.slice(8)}`;
+}
+
 export function ClientModal({
   open,
   onOpenChange,
@@ -156,17 +183,21 @@ export function ClientModal({
             <label className={labelClass}>CPF / CNPJ *</label>
             <Input
               required
+              maxLength={18}
               placeholder="000.000.000-00 ou 00.000.000/0001-00"
               value={formData.cpfCnpj}
-              onChange={(e) => set("cpfCnpj", e.target.value)}
+              onChange={(e) =>
+                set("cpfCnpj", formatCpfCnpjInput(e.target.value))
+              }
             />
           </div>
           <div className="space-y-1">
             <label className={labelClass}>RG</label>
             <Input
+              maxLength={12}
               placeholder="Ex: 34.819.291-9"
               value={formData.rg}
-              onChange={(e) => set("rg", e.target.value)}
+              onChange={(e) => set("rg", formatRgInput(e.target.value))}
             />
           </div>
         </div>
