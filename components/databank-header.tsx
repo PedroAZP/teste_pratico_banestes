@@ -4,7 +4,7 @@ import { LayoutList, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function VerdeBankHeader() {
+export function DataBankHeader() {
   const pathname = usePathname();
 
   const isHome = pathname === "/";
@@ -14,7 +14,7 @@ export function VerdeBankHeader() {
   return (
     <header className="sticky top-0 z-40 w-full bg-[#03151b] border-b border-[#0b2832] px-6 py-3 flex items-center justify-between text-white shadow-md">
       <div className="flex items-center gap-6">
-        {/* Logo VerdeBank */}
+        {/* Logo DataBank */}
         <div className="flex items-center gap-2.5">
           <div className="relative flex items-center justify-center w-7 h-7 rounded-md bg-emerald-950/80 border border-emerald-500/40 text-emerald-400">
             <svg

@@ -3,9 +3,9 @@ import { InMemoryClientsProvider } from "@/components/in-memory-clients-provider
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VerdeBank Institutional - Gestão de Clientes",
+  title: "DataBank Institutional - Gestão de Clientes",
   description:
-    "Plataforma Institucional VerdeBank de Gestão e Compliance de Clientes Bacen",
+    "Plataforma Institucional DataBank de Gestão e Compliance de Clientes Bacen",
 };
 
 export default function RootLayout({

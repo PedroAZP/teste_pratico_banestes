@@ -37,22 +37,19 @@ export function ClientPdfDossier({
       <div className="flex items-start justify-between border-b-2 border-emerald-800 pb-5 mb-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-[#065f46] flex items-center justify-center text-white font-bold text-lg">
-            VB
+            DB
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900 tracking-tight leading-none">
-              Verde<span className="text-emerald-700">Bank</span> Institutional
+              Data<span className="text-emerald-700">Bank</span>
             </h1>
             <p className="text-[10px] font-semibold text-emerald-800 uppercase tracking-widest mt-1">
-              Dossiê Cadastral do Cliente
+              Dados Cadastrais do Cliente
             </p>
           </div>
         </div>
 
         <div className="text-right text-[11px] text-slate-500">
-          <p className="font-mono font-semibold text-slate-800">
-            ID: {cliente.id}
-          </p>
           <p>
             Emissão: {issueDate} às {issueTime}
           </p>
@@ -247,7 +244,7 @@ export function ClientPdfDossier({
       </div>
 
       <div className="pt-4 border-t border-slate-200 text-[10px] text-slate-500 flex justify-between">
-        <span>VerdeBank Institutional</span>
+        <span>DataBank Institutional</span>
         <span>Documento gerado em {issueDate}</span>
       </div>
     </div>

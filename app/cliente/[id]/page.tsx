@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ClienteComRelacoes } from "@/types/client";
-import { VerdeBankHeader } from "@/components/verdebank-header";
+import { DataBankHeader } from "@/components/databank-header";
 import { ClientPdfDossier } from "@/components/client-pdf-dossier";
 import {
   ArrowLeft,
@@ -98,7 +98,7 @@ export default function ClientProfilePage() {
   if (carregando) {
     return (
       <div className="min-h-screen bg-[#f3f5f8] text-slate-900 flex flex-col font-sans">
-        <VerdeBankHeader />
+        <DataBankHeader />
         <main className="flex-1 w-full max-w-380 mx-auto px-4 sm:px-6 py-10">
           <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
             Carregando dados do cliente...
@@ -111,7 +111,7 @@ export default function ClientProfilePage() {
   if (erro || !cliente) {
     return (
       <div className="min-h-screen bg-[#f3f5f8] text-slate-900 flex flex-col font-sans">
-        <VerdeBankHeader />
+        <DataBankHeader />
         <main className="flex-1 w-full max-w-380 mx-auto px-4 sm:px-6 py-10 space-y-4">
           <Link
             href="/"
@@ -130,7 +130,7 @@ export default function ClientProfilePage() {
 
   return (
     <div className="min-h-screen bg-[#f3f5f8] text-slate-900 flex flex-col font-sans">
-      <VerdeBankHeader />
+      <DataBankHeader />
 
       <main className="flex-1 w-full max-w-380 mx-auto px-4 sm:px-6 py-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">

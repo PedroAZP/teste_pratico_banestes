@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
-import { VerdeBankHeader } from "@/components/verdebank-header";
+import { useState, useMemo, useEffect } from "react";
+
 import { KPICards } from "@/components/kpi-cards";
 import { ClientModal } from "@/components/client-modal";
 import { ClientDetailsModal } from "@/components/client-details-modal";
@@ -11,6 +11,7 @@ import { getClientColumns } from "@/components/clients-data-table/columns";
 import { Agencia, Cliente, ClienteComRelacoes, Conta } from "@/types/client";
 import { getClientesCompletos, getAgencias, getContas } from "@/lib/api";
 import { useInMemoryClients } from "@/components/in-memory-clients-provider";
+import { DataBankHeader } from "@/components/databank-header";
 
 export default function Home() {
   const { clientesEmMemoria, contasEmMemoria, adicionarClienteEmMemoria } =
@@ -31,9 +32,9 @@ export default function Home() {
 
   useEffect(() => {
     try {
-      localStorage.removeItem("verdebank_clientes");
-      localStorage.removeItem("verdebank_clientes_memoria");
-      localStorage.removeItem("verdebank_contas_memoria");
+      localStorage.removeItem("Databank_clientes");
+      localStorage.removeItem("Databank_clientes_memoria");
+      localStorage.removeItem("Databank_contas_memoria");
     } catch {
       // Ignore storage errors
     }
@@ -126,7 +127,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#f3f5f8] text-slate-900 flex flex-col font-sans">
-      <VerdeBankHeader />
+      <DataBankHeader />
 
       <main className="flex-1 w-full max-w-380 mx-auto px-4 sm:px-6 py-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
